@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b4aa2">
+<title>C'est par où ?</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 30 14v16H2V14z' fill='%230b4aa2'/><path d='M16 8v17M9 15l7-7 7 7' fill='none' stroke='white' stroke-width='3.5'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="accueil" class="ecran bleu">
+  <div class="panneaux" aria-hidden="true">
+    <span class="p g">Paris</span><span class="p d jaune">Pékin</span><span class="p g blanc">Le Traouc</span>
+  </div>
+  <div class="bas">
+    <h1>C'est par où&nbsp;?</h1>
+    <p>6 destinations. Pointe le haut de ton téléphone dans la bonne direction. Plus tu es précis, plus tu marques.</p>
+    <div id="choix" class="choix" role="radiogroup" aria-label="Session" hidden></div>
+    <p id="erreur" class="alerte" role="alert" hidden></p>
+    <button id="commencer">Commencer</button>
+    <p class="note">Le jeu demande ta position et la boussole. Ta position reste sur ton téléphone&nbsp;; seul le fond de carte est chargé en ligne.</p>
+  </div>
+</main>
+
+<main id="preparation" class="ecran bleu" hidden>
+  <div class="bas haut">
+    <h2>Avant de partir</h2>
+    <ul class="conseils">
+      <li>Tiens le téléphone <b>à plat</b>, écran vers le ciel.</li>
+      <li>Éloigne-toi du métal et des voitures, et retire une coque aimantée.</li>
+      <li>Garde <b>1 mètre</b> avec les autres joueurs&nbsp;: les téléphones se perturbent entre eux.</li>
+      <li>Dessine quelques <b>8 dans l'air</b> avec le téléphone pour régler la boussole.</li>
+    </ul>
+    <dl class="etats">
+      <div><dt>Position</dt><dd id="etat-position" role="status">Recherche…</dd></div>
+      <div><dt>Boussole</dt><dd id="etat-boussole" role="status">Recherche…</dd></div>
+    </dl>
+    <p id="alerte-prep" class="alerte" role="alert" hidden></p>
+    <button id="reessayer" class="second" hidden>Rechercher à nouveau</button>
+    <button id="partir" disabled>C'est parti</button>
+  </div>
+</main>
+
+<main id="viser" class="ecran bleu" hidden>
+  <div class="fleche"><div class="dedans">
+    <p id="numero" class="numero"></p>
+    <p class="consigne">Montre-moi la direction de</p>
+    <h2 id="cible"></h2>
+    <p id="a-plat" class="alerte" role="status" hidden>Remets le téléphone à plat</p>
+  </div></div>
+  <div class="bas"><button id="valider">Valider</button></div>
+</main>
+
+<main id="resultat" class="ecran blanc" hidden>
+  <header class="verdict">
+    <div><h2 id="res-nom"></h2><p id="res-ecart"></p></div>
+    <p class="points"><b id="res-points"></b> pts</p>
+  </header>
+  <div id="carte"></div>
+  <div class="bas">
+    <p id="res-detail"></p>
+    <p id="res-angles" class="note"></p>
+    <button id="suivant">Suivant</button>
+  </div>
+</main>
+
+<main id="fin" class="ecran bleu" hidden>
+  <div class="total"><p>Ton score</p><strong id="total"></strong><p>sur 600</p></div>
+  <div class="bas">
+    <ul id="recap" class="recap"></ul>
+    <button id="rejouer">Rejouer</button>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="destinations.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
