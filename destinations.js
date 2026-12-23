@@ -18,6 +18,8 @@ const SESSIONS = [
       { nom: "Los Angeles", lat: 34.0537, lon: -118.2429 },             // City Hall
       { nom: "Sri Jayawardenapura Kotte", detail: "capitale du Sri Lanka", lat: 6.8867, lon: 79.9187 }, // Parlement
       { nom: "Buenos Aires", lat: -34.6037, lon: -58.3816 },           // Obélisque
+      { nom: "Lloret de Mar", lat: 41.6986, lon: 2.8476 },             // mairie
+      { nom: "Lupiac", detail: "(Lieu de mes 30 ans)", lat: 43.6821, lon: 0.1815 }, // mairie, Gers
     ],
   },
 ];
