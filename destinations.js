@@ -17,6 +17,7 @@ const SESSIONS = [
       { nom: "Brighton", detail: "en Angleterre", lat: 50.8207, lon: -0.1401 },   // Town Hall
       { nom: "Los Angeles", lat: 34.0537, lon: -118.2429 },             // City Hall
       { nom: "Sri Jayawardenapura Kotte", detail: "capitale du Sri Lanka", lat: 6.8867, lon: 79.9187 }, // Parlement
+      { nom: "Buenos Aires", lat: -34.6037, lon: -58.3816 },           // Obélisque
     ],
   },
 ];
