@@ -153,9 +153,16 @@
     viser();
   }
 
+  const motLong = (nom) => nom.split(/\s+/).some((mot) => mot.length > 11);
+
   function viser() {
     $("numero").textContent = `${index + 1} sur ${manches.length}`;
-    $("cible").textContent = manches[index].destination.nom;
+    const { nom, detail } = manches[index].destination;
+    $("cible").textContent = nom;
+    // Un mot très long (Jayawardenapura) doit tenir sur une ligne.
+    $("cible").classList.toggle("long", motLong(nom));
+    $("cible-detail").textContent = detail ?? "";
+    $("cible-detail").hidden = !detail;
     $("a-plat").hidden = aPlat;
     $("valider").disabled = !aPlat;
     instantAppui = null;
@@ -177,6 +184,7 @@
     const { nom } = m.destination;
     const e = Math.round(Math.abs(m.ecart));
     $("res-nom").textContent = nom;
+    $("res-nom").classList.toggle("long", motLong(nom));
     $("res-points").textContent = m.points;
     $("res-ecart").textContent = e === 0 ? "Pile dessus !" : `${e}° trop à ${m.ecart > 0 ? "droite" : "gauche"}`;
     const passage = Geo.passage(m.km, m.ecart);
@@ -210,8 +218,13 @@
       L.polyline(pts, { color: couleur, weight: 5, interactive: false }).addTo(c);
       const span = document.createElement("span");
       span.textContent = texte;
-      L.circleMarker(pts[pts.length - 1], { radius: 7, color: "#fff", weight: 3, fillColor: couleur, fillOpacity: 1, interactive: false })
+      const bout = L.circleMarker(pts[pts.length - 1], { radius: 7, color: "#fff", weight: 3, fillColor: couleur, fillOpacity: 1, interactive: false })
         .bindTooltip(span, { permanent: true, direction: enHaut ? "top" : "bottom", offset: [0, enHaut ? -8 : 8], className: `etiquette ${classe}` }).addTo(c);
+      // Décale l'étiquette si elle dépasse du bord de la carte.
+      const x = c.latLngToContainerPoint(bout.getLatLng()).x;
+      const demi = bout.getTooltip().getElement().offsetWidth / 2 + 6;
+      const dx = Math.max(demi - x, Math.min(0, c.getSize().x - demi - x));
+      if (dx) { bout.getTooltip().options.offset = [dx, enHaut ? -8 : 8]; bout.getTooltip().update(); }
     };
     const depart = () => L.circleMarker([position.lat, position.lon],
       { radius: 8, color: "#0a1a33", weight: 4, fillColor: "#fff", fillOpacity: 1, interactive: false }).addTo(c);
@@ -232,7 +245,9 @@
   }
 
   function terminer() {
+    $("sur").textContent = `sur ${manches.length * 100}`;
     $("total").textContent = manches.reduce((s, m) => s + m.points, 0);
+    $("total").classList.toggle("mille", $("total").textContent.length > 3);
     // Toujours l'ordre de la session, pour comparer deux téléphones ligne par ligne.
     $("recap").replaceChildren(...session.destinations.map((d) => {
       const m = manches.find((x) => x.destination === d);
@@ -249,6 +264,7 @@
 
   /* ---------- Démarrage ---------- */
   function afficherChoix() {
+    $("nombre").textContent = session.destinations.length;
     $("choix").hidden = SESSIONS.length < 2;
     $("choix").replaceChildren(...SESSIONS.map((s) => {
       const b = document.createElement("button");

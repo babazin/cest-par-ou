@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -19,7 +19,7 @@
   </div>
   <div class="bas">
     <h1>C'est par où&nbsp;?</h1>
-    <p>6 destinations. Pointe le haut de ton téléphone dans la bonne direction. Plus tu es précis, plus tu marques.</p>
+    <p><span id="nombre"></span> destinations. Pointe le haut de ton téléphone dans la bonne direction. Plus tu es précis, plus tu marques.</p>
     <div id="choix" class="choix" role="radiogroup" aria-label="Session" hidden></div>
     <p id="erreur" class="alerte" role="alert" hidden></p>
     <button id="commencer">Commencer</button>
@@ -51,6 +51,7 @@
     <p id="numero" class="numero"></p>
     <p class="consigne">Montre-moi la direction de</p>
     <h2 id="cible"></h2>
+    <p id="cible-detail" class="consigne"></p>
     <p id="a-plat" class="alerte" role="status" hidden>Remets le téléphone à plat</p>
   </div></div>
   <div class="bas"><button id="valider">Valider</button></div>
@@ -70,7 +71,7 @@
 </main>
 
 <main id="fin" class="ecran bleu" hidden>
-  <div class="total"><p>Ton score</p><strong id="total"></strong><p>sur 600</p></div>
+  <div class="total"><p>Ton score</p><strong id="total"></strong><p id="sur"></p></div>
   <div class="bas">
     <ul id="recap" class="recap"></ul>
     <button id="rejouer">Rejouer</button>
@@ -78,8 +79,8 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="destinations.js"></script>
-<script src="geo.js"></script>
-<script src="app.js"></script>
+<script src="destinations.js?v=2"></script>
+<script src="geo.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
