@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -23,7 +23,57 @@
     <div id="choix" class="choix" role="radiogroup" aria-label="Session" hidden></div>
     <p id="erreur" class="alerte" role="alert" hidden></p>
     <button id="commencer">Commencer</button>
+    <div class="duo">
+      <button id="creer" class="second">Créer une session</button>
+      <button id="inviter" class="second">Inviter</button>
+    </div>
     <p class="note">Le jeu demande ta position et la boussole. Ta position reste sur ton téléphone&nbsp;; seul le fond de carte est chargé en ligne.</p>
+  </div>
+</main>
+
+<main id="creation" class="ecran bleu" hidden>
+  <div class="bas haut">
+    <div class="groupe">
+      <h2>Créer une session</h2>
+      <div class="compteur">
+        <span id="libelle-nb">Destinations</span>
+        <button id="moins" type="button" aria-label="Une destination de moins">−</button>
+        <output id="nb" aria-labelledby="libelle-nb"></output>
+        <button id="plus" type="button" aria-label="Une destination de plus">+</button>
+      </div>
+      <div class="recherche">
+        <label for="ville">Ajoute les villes de ton choix</label>
+        <input id="ville" type="search" placeholder="Nom de la ville" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <ul id="propositions" class="propositions" aria-label="Villes proposées" hidden></ul>
+        <p id="info-recherche" role="status" hidden></p>
+      </div>
+      <ul id="choisies" class="choisies" aria-label="Villes choisies"></ul>
+      <div id="surprises" class="surprises">
+        <p><b id="nb-surprises"></b><br><span class="note">Elles complètent la session et restent cachées, même pour toi.</span></p>
+        <div id="modes" class="modes" role="radiogroup" aria-label="Où tirer les villes surprises"></div>
+        <p id="info-mode" class="note"></p>
+      </div>
+    </div>
+    <div class="groupe">
+      <button id="terminer-creation">Créer la session</button>
+      <button id="annuler" class="second">Retour</button>
+      <p class="note">Les noms que tu tapes sont envoyés à geo.api.gouv.fr et Open-Meteo pour trouver les villes.</p>
+    </div>
+  </div>
+</main>
+
+<main id="partage" class="ecran bleu" hidden>
+  <div class="bas haut">
+    <div class="groupe">
+      <h2 id="titre-partage"></h2>
+      <p>Les autres joueurs scannent ce code avec l'appareil photo de leur téléphone.</p>
+      <div id="qr" class="qr"></div>
+      <p id="info-partage" class="note"></p>
+    </div>
+    <div class="groupe">
+      <button id="jouer">Jouer</button>
+      <button id="envoyer" class="second">Envoyer le lien</button>
+    </div>
   </div>
 </main>
 
@@ -79,8 +129,10 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="destinations.js?v=4"></script>
-<script src="geo.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="destinations.js?v=5"></script>
+<script src="geo.js?v=5"></script>
+<script src="villes.js?v=5"></script>
+<script src="session.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

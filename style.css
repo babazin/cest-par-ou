@@ -79,3 +79,31 @@ button.second { background: transparent; color: inherit; border: 3px solid curre
 .recap li + li { border-top: 1px solid #d5deea; }
 .recap b { text-align: right; font-weight: 900; font-size: 20px; }
 @media (max-height: 640px) { .panneaux { min-height: 200px; } .p { font-size: 24px; } .bas { gap: 12px; padding: 16px 20px; } }
+
+/* Création et partage d'une session */
+.duo { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+.duo button { padding-inline: 8px; }
+.groupe { display: grid; gap: 16px; align-content: start; }
+.compteur { display: grid; grid-template-columns: minmax(0, 1fr) 52px 2.2em 52px; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; }
+.compteur button { min-height: 52px; padding: 0; font-size: 30px; }
+.compteur output { text-align: center; font-size: 32px; font-weight: 900; line-height: 1; padding-top: 6px; }
+.recherche { display: grid; gap: 8px; }
+.recherche label { font-weight: 700; }
+input { font: 700 20px/1.2 Overpass, Arial, sans-serif; width: 100%; min-height: 56px; padding: 6px 14px 0; border: 0; border-radius: 10px; background: #fff; color: var(--encre); -webkit-appearance: none; appearance: none; }
+input:focus-visible { outline: 4px solid var(--jaune); }
+input::placeholder { color: #5b6a82; font-weight: 500; }
+.propositions { list-style: none; background: #fff; border-radius: 10px; overflow: hidden; }
+.propositions li + li { border-top: 1px solid #d5deea; }
+.propositions button { background: #fff; color: var(--encre); border-radius: 0; text-align: left; font-size: 18px; line-height: 1.2; min-height: 48px; padding: 9px 14px 6px; }
+.propositions small { font-size: 16px; font-weight: 500; }
+.choisies { list-style: none; display: grid; gap: 6px; }
+.choisies li { display: flex; justify-content: space-between; align-items: center; background: var(--nuit); border-radius: 8px; padding-left: 14px; font-weight: 700; }
+.choisies button { flex: none; width: 48px; min-height: 46px; padding: 0; background: transparent; color: #fff; font-size: 26px; }
+.surprises { display: grid; gap: 12px; background: var(--nuit); border-radius: 10px; padding: 16px 14px; }
+.surprises b { font-size: 22px; font-weight: 900; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.modes button { min-height: 46px; font-size: 17px; padding-inline: 4px; background: transparent; color: #fff; border: 2px solid #fff; }
+.modes button[aria-checked=true] { background: #fff; color: var(--bleu); }
+.qr { background: #fff; color: var(--encre); border-radius: 10px; padding: 6px; min-height: 200px; display: grid; place-items: center; text-align: center; }
+.qr img { width: min(100%, 54vh); display: block; }
+#info-partage { overflow-wrap: anywhere; }

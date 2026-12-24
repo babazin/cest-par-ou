@@ -4,7 +4,8 @@
   const nombre = (n, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: d });
   const enKm = (km) => (km < 1 ? `${nombre(Math.round(km * 100) * 10)} m` : `${nombre(km, km < 20 ? 1 : 0)} km`);
 
-  let session = SESSIONS[0];
+  let sessions = [...SESSIONS];
+  let session = sessions[0];
   let position = null;      // { lat, lon, precision } — précision en mètres
   let declinaison = 0;      // écart entre nord magnétique et nord géographique
   let manches = [];
@@ -252,7 +253,7 @@
     $("recap").replaceChildren(...session.destinations.map((d) => {
       const m = manches.find((x) => x.destination === d);
       const li = document.createElement("li");
-      for (const [balise, texte] of [["span", d.nom], ["span", `${Math.round(Math.abs(m.ecart))}°`], ["b", m.points]]) {
+      for (const [balise, texte] of [["span", [d.nom, d.detail].filter(Boolean).join(" ")], ["span", `${Math.round(Math.abs(m.ecart))}°`], ["b", m.points]]) {
         const el = document.createElement(balise);
         el.textContent = texte;
         li.append(el);
@@ -262,11 +263,222 @@
     montrer("fin");
   }
 
+  /* ---------- Création d'une session ---------- */
+  const MODES = [
+    { id: "melange", nom: "Mélange", info: "Moitié villes de France, moitié capitales du monde." },
+    { id: "france", nom: "France", info: "Des préfectures et sous-préfectures, avec leur département." },
+    { id: "monde", nom: "Monde", info: "Des capitales, avec leur pays." },
+  ];
+  let choisies = [], nb = 10, mode = "melange";
+  let rechercheEnCours = null, minuterie = null;
+
+  function bouton(texte, action, aria) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = texte;
+    if (aria) b.setAttribute("aria-label", aria);
+    b.addEventListener("click", action);
+    return b;
+  }
+
+  function info(texte) {
+    $("info-recherche").textContent = texte ?? "";
+    $("info-recherche").hidden = !texte;
+  }
+
+  function afficherCreation() {
+    nb = Math.max(nb, choisies.length);
+    $("nb").textContent = nb;
+    $("moins").disabled = nb <= Math.max(Session.MIN, choisies.length);
+    $("plus").disabled = nb >= Session.MAX;
+    $("choisies").hidden = !choisies.length;
+    $("choisies").replaceChildren(...choisies.map((v) => {
+      const li = document.createElement("li");
+      const nom = document.createElement("span");
+      nom.textContent = `${v.nom} ${v.detail}`;
+      li.append(nom, bouton("×", () => { choisies = choisies.filter((x) => x !== v); info(null); afficherCreation(); }, `Retirer ${v.nom}`));
+      return li;
+    }));
+    const reste = nb - choisies.length;
+    $("surprises").hidden = reste === 0;
+    $("nb-surprises").textContent = reste > 1 ? `+ ${reste} villes surprises` : "+ 1 ville surprise";
+    $("modes").replaceChildren(...MODES.map((m) => {
+      const b = bouton(m.nom, () => { mode = m.id; afficherCreation(); });
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(m.id === mode));
+      return b;
+    }));
+    $("info-mode").textContent = MODES.find((m) => m.id === mode).info;
+  }
+
+  function viderRecherche() {
+    clearTimeout(minuterie);
+    rechercheEnCours?.abort();
+    $("ville").value = "";
+    $("propositions").hidden = true;
+    info(null);
+  }
+
+  function ajouter(v) {
+    if (choisies.length >= Session.MAX) return info(`${Session.MAX} destinations au maximum.`);
+    if (choisies.some((x) => Geo.distance(x, v) < 1)) return info(`${v.nom} est déjà dans ta liste.`);
+    choisies.push(v);
+    viderRecherche();
+    afficherCreation();
+  }
+
+  async function lire(url, signal) {
+    const r = await fetch(url, { signal });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+
+  async function chercherFrance(q, signal) {
+    const liste = await lire(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(q)}&fields=nom,departement,mairie,centre,population&boost=population&limit=8`, signal);
+    return liste.filter((c) => c.mairie || c.centre).map((c) => {
+      const [lon, lat] = (c.mairie ?? c.centre).coordinates;
+      return { nom: c.nom, detail: `(${c.departement?.nom ?? "France"})`, lat, lon, population: c.population ?? 0, france: true };
+    });
+  }
+
+  async function chercherMonde(q, signal) {
+    const { results = [] } = await lire(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=20&language=fr`, signal);
+    const villes = results.filter((r) => /^PPL/.test(r.feature_code) && r.country_code !== "FR");
+    return villes.map((r) => {
+      // La région n'est utile que si le pays a plusieurs villes de ce nom.
+      const homonyme = villes.some((x) => x !== r && x.country_code === r.country_code && Session.simple(x.name) === Session.simple(r.name));
+      const pays = r.country ?? r.country_code ?? "";
+      return { nom: r.name, detail: `(${homonyme && r.admin1 ? `${r.admin1}, ${pays}` : pays})`, lat: r.latitude, lon: r.longitude, population: r.population ?? 0 };
+    });
+  }
+
+  // La liste intégrée répond tout de suite ; chaque service complète quand il arrive.
+  async function chercher(q) {
+    rechercheEnCours?.abort();
+    const controle = rechercheEnCours = new AbortController();
+    const delai = setTimeout(() => controle.abort("delai"), 10000);
+    const depassee = () => rechercheEnCours !== controle || (controle.signal.aborted && controle.signal.reason !== "delai");
+    const cle = Session.simple(q);
+    const trouvees = [];
+
+    const integrer = (villes) => {
+      for (const v of villes) {
+        const base = Session.connue(v);
+        const deja = trouvees.find((x) => Session.simple(x.nom) === Session.simple(v.nom) && Geo.distance(x, v) < 15);
+        if (deja) deja.population = Math.max(deja.population, v.population);
+        else trouvees.push(base ? { ...base, population: v.population } : v);
+      }
+      const rang = (v) => { const n = Session.simple(v.nom); return n === cle ? 0 : n.startsWith(cle) ? 1 : 2; };
+      // À nom égal, les grandes villes d'abord, avec un avantage à la France.
+      const poids = (v) => v.population * (v.france || v.id?.length === 5 ? 20 : 1);
+      trouvees.sort((a, b) => rang(a) - rang(b) || poids(b) - poids(a));
+      $("propositions").replaceChildren(...trouvees.slice(0, 6).map((v) => {
+        const li = document.createElement("li");
+        const b = bouton("", () => ajouter(v));
+        const precision = document.createElement("small");
+        precision.textContent = v.detail;
+        b.append(v.nom, " ", precision);
+        li.append(b);
+        return li;
+      }));
+      $("propositions").hidden = !trouvees.length;
+    };
+
+    integrer(Session.toutes.filter((v) => Session.simple(v.nom).startsWith(cle)).map((v) => ({ ...v, population: 100000 })));
+    info("Recherche…");
+    const reponses = await Promise.allSettled([chercherFrance, chercherMonde].map(async (service) => {
+      const villes = await service(q, controle.signal);
+      if (!depassee()) integrer(villes);
+    }));
+    clearTimeout(delai);
+    if (depassee()) return;
+    const pannes = reponses.filter((r) => r.status === "rejected").length;
+    if (pannes) info("Recherche en ligne incomplète : vérifie ta connexion et réessaie.");
+    else info(trouvees.length ? null : "Aucune ville trouvée avec ce nom.");
+  }
+
+  function saisie() {
+    clearTimeout(minuterie);
+    const q = $("ville").value.trim();
+    if (q.length < 2) { rechercheEnCours?.abort(); $("propositions").hidden = true; info(null); return; }
+    minuterie = setTimeout(() => chercher(q), 300);
+  }
+
+  function creer() {
+    const surprises = Session.hasard(nb - choisies.length, mode, choisies);
+    ouvrirPartagee([...choisies, ...surprises], surprises.length);
+    choisies = [];
+    nb = 10;
+    viderRecherche();
+    partager();
+  }
+
+  /* ---------- Partage ---------- */
+  // Le code reste dans l'adresse de la page : un rechargement ne perd pas la session.
+  function ouvrirPartagee(destinations, surprises) {
+    const code = Session.coder(destinations);
+    session = { id: "partagee", nom: "Session partagée", destinations, code, surprises };
+    sessions = [session, ...SESSIONS];
+    history.replaceState(null, "", `#s-${code}`);
+    afficherChoix();
+  }
+
+  const lien = () => location.href.split("#")[0] + (session.code ? `#s-${session.code}` : "");
+
+  function charger(src) {
+    return new Promise((ok, non) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = non;
+      document.head.append(s);
+    });
+  }
+
+  async function partager() {
+    const n = session.destinations.length;
+    $("titre-partage").textContent = session.surprises === undefined ? `Inviter : ${n} destinations` : "Ta session est prête";
+    $("info-partage").textContent = [
+      session.surprises ? `${n} destinations, dont ${session.surprises} surprise${session.surprises > 1 ? "s" : ""}.` : `${n} destinations.`,
+      session.code ? "Garde le lien : la session n'est enregistrée nulle part ailleurs." : "",
+    ].join(" ");
+    $("envoyer").textContent = navigator.share ? "Envoyer le lien" : "Copier le lien";
+    $("qr").replaceChildren();
+    montrer("partage");
+    try {
+      if (typeof qrcode === "undefined") await charger("https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js");
+      const q = qrcode(0, "L");
+      q.addData(lien());
+      q.make();
+      const img = new Image();
+      img.alt = "QR code de la session";
+      img.src = "data:image/svg+xml," + encodeURIComponent(q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }));
+      $("qr").replaceChildren(img);
+    } catch { $("qr").textContent = "QR code indisponible sans réseau. Envoie plutôt le lien."; }
+  }
+
+  async function envoyer() {
+    if (navigator.share) {
+      try { await navigator.share({ title: "C'est par où ?", url: lien() }); return; }
+      catch (e) { if (e.name === "AbortError") return; } // le joueur a fermé le menu
+    }
+    try {
+      await navigator.clipboard.writeText(lien());
+      $("envoyer").textContent = "Lien copié";
+    } catch { $("info-partage").textContent = lien(); }
+  }
+
+  function lireAdresse() {
+    if (!location.hash.startsWith("#s-")) return;
+    const destinations = Session.decoder(location.hash.slice(3));
+    if (destinations) return ouvrirPartagee(destinations);
+    $("erreur").textContent = "Ce lien de session est incomplet. Demande au créateur de te le renvoyer, ou scanne son QR code.";
+    $("erreur").hidden = false;
+  }
+
   /* ---------- Démarrage ---------- */
   function afficherChoix() {
     $("nombre").textContent = session.destinations.length;
-    $("choix").hidden = SESSIONS.length < 2;
-    $("choix").replaceChildren(...SESSIONS.map((s) => {
+    $("choix").hidden = sessions.length < 2;
+    $("choix").replaceChildren(...sessions.map((s) => {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = s.nom;
@@ -278,6 +490,17 @@
   }
 
   afficherChoix();
+  lireAdresse();
+  addEventListener("hashchange", () => location.reload()); // un autre lien ouvert dans le même onglet
+  $("creer").addEventListener("click", () => { afficherCreation(); montrer("creation"); });
+  $("inviter").addEventListener("click", partager);
+  $("moins").addEventListener("click", () => { nb -= 1; afficherCreation(); });
+  $("plus").addEventListener("click", () => { nb += 1; afficherCreation(); });
+  $("ville").addEventListener("input", saisie);
+  $("terminer-creation").addEventListener("click", creer);
+  $("annuler").addEventListener("click", () => montrer("accueil"));
+  $("jouer").addEventListener("click", () => montrer("accueil"));
+  $("envoyer").addEventListener("click", envoyer);
   $("commencer").addEventListener("click", preparer);
   $("reessayer").addEventListener("click", preparer);
   $("partir").addEventListener("click", partir);
