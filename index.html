@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -92,7 +92,23 @@
     </dl>
     <p id="alerte-prep" class="alerte" role="alert" hidden></p>
     <button id="reessayer" class="second" hidden>Rechercher à nouveau</button>
-    <button id="partir" disabled>C'est parti</button>
+    <button id="partir" disabled>Continuer</button>
+  </div>
+</main>
+
+<main id="reglage" class="ecran bleu" hidden>
+  <div class="bas haut">
+    <div class="groupe">
+      <h2>Règle ta boussole</h2>
+      <p>Téléphone à plat, tourne <b>lentement</b> sur toi-même : un tour complet, en 15 secondes environ.</p>
+      <div class="tour"><div id="cadran" aria-hidden="true"></div><b id="avance" role="status"></b></div>
+      <p id="alerte-tour" class="alerte" role="status" hidden></p>
+      <p id="info-tour" class="note"></p>
+    </div>
+    <div class="groupe">
+      <button id="lancer" disabled>C'est parti</button>
+      <button id="passer" class="second">Passer</button>
+    </div>
   </div>
 </main>
 
@@ -129,10 +145,11 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="destinations.js?v=5"></script>
-<script src="geo.js?v=5"></script>
-<script src="villes.js?v=5"></script>
-<script src="session.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="destinations.js?v=6"></script>
+<script src="geo.js?v=6"></script>
+<script src="boussole.js?v=6"></script>
+<script src="villes.js?v=6"></script>
+<script src="session.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

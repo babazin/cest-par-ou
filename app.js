@@ -19,52 +19,98 @@
   }
 
   /* ---------- Boussole ---------- */
-  const mesures = [];       // { t, cap } des 3 dernières secondes, par rapport au nord magnétique
-  let derniere = null;
-  let boussoleFiable = true;
+  const boussole = creerBoussole(Geo);
+  let precisionBoussole = null; // en degrés, annoncée par l'iPhone seulement
+  let brutAndroid = null;       // { t, cap } : dernière boussole reçue à part du gyroscope
+  let relatifVu = -Infinity;
+  let mesuresVues = false;
   let aPlat = true;
+  let regleeA = -Infinity;
+
+  // alpha tourne dans l'autre sens qu'une boussole.
+  const sensBoussole = (alpha) => (alpha === null || alpha === undefined ? null : Geo.norm360(360 - alpha));
 
   function surOrientation(e) {
-    let cap = null;
-    if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
-      cap = e.webkitCompassHeading; // iPhone
-      boussoleFiable = e.webkitCompassAccuracy >= 0 && e.webkitCompassAccuracy <= 25;
-    } else if (e.absolute && e.alpha !== null) {
-      cap = Geo.norm360(360 - e.alpha); // Android : alpha tourne dans l'autre sens
-    }
-    if (cap === null) return;
     const t = performance.now();
-    derniere = { t, cap };
-    mesures.push(derniere);
-    while (mesures[0].t < t - 3000) mesures.shift();
+    mesuresVues = true;
     aPlat = Math.abs(e.beta ?? 0) < 45 && Math.abs(e.gamma ?? 0) < 45;
+    if (typeof e.webkitCompassHeading === "number") {
+      // iPhone : gyroscope et boussole arrivent ensemble. Sans mesure valable, Safari annonce
+      // 0° avec une précision négative : ce n'est pas le nord.
+      const valable = e.webkitCompassAccuracy >= 0 && !Number.isNaN(e.webkitCompassHeading);
+      precisionBoussole = valable ? e.webkitCompassAccuracy : null;
+      boussole.mesurer(t, sensBoussole(e.alpha), valable && aPlat ? e.webkitCompassHeading : null);
+    } else if (e.absolute) {
+      const cap = sensBoussole(e.alpha);
+      if (cap === null) return;
+      brutAndroid = { t, cap };
+      if (t - relatifVu > 500) boussole.mesurer(t, null, cap); // pas de gyroscope
+    } else if (e.alpha !== null) {
+      relatifVu = t;
+      const recent = brutAndroid && t - brutAndroid.t < 1000 && aPlat;
+      boussole.mesurer(t, sensBoussole(e.alpha), recent ? brutAndroid.cap : null);
+    }
     if (!$("viser").hidden) {
       $("a-plat").hidden = aPlat;
       $("valider").disabled = !aPlat;
     }
+    if (!$("reglage").hidden) suivreTour();
   }
 
-  // L'appui fait bouger le téléphone : on garde la moyenne juste avant.
-  function capVise(t) {
-    const avant = mesures.filter((m) => m.t >= t - 700 && m.t <= t - 100);
-    if (avant.length) return Geo.moyenne(avant.map((m) => m.cap));
-    // Certains téléphones n'envoient rien tant qu'ils ne bougent pas.
-    const plusTot = mesures.filter((m) => m.t <= t - 100).pop();
-    return (plusTot ?? derniere).cap;
-  }
+  // Le cap est celui du haut du téléphone. Si l'écran a pivoté, la flèche affichée
+  // ne pointe plus vers ce haut : on ajoute l'angle de l'écran.
+  const angleEcran = () => window.orientation ?? screen.orientation?.angle ?? 0;
+  const capVise = (t) => Geo.norm360(boussole.viser(t) + angleEcran());
 
   async function demanderBoussole() {
-    if (typeof DeviceOrientationEvent === "undefined") return false;
+    if (typeof DeviceOrientationEvent === "undefined") return "absente";
     if (typeof DeviceOrientationEvent.requestPermission === "function") {
       try {
         if (await DeviceOrientationEvent.requestPermission() !== "granted") return "refus";
       } catch { return "refus"; }
     }
     // addEventListener ignore un écouteur déjà posé : rejouer ne double rien.
+    addEventListener("deviceorientation", surOrientation);
     if ("ondeviceorientationabsolute" in window) addEventListener("deviceorientationabsolute", surOrientation);
-    else addEventListener("deviceorientation", surOrientation);
-    for (let i = 0; i < 30 && !derniere; i++) await attendre(100);
-    return Boolean(derniere);
+    for (let i = 0; i < 50 && !boussole.prete; i++) await attendre(100);
+    return boussole.prete ? "prete" : mesuresVues ? "muette" : "absente";
+  }
+
+  /* ---------- Réglage : un tour sur soi-même ---------- */
+  function regler() {
+    // Sans gyroscope, le tour n'apporte rien. Un réglage récent reste bon.
+    if (!boussole.gyroscope || performance.now() - regleeA < 10 * 60000) return partir();
+    boussole.commencerTour();
+    $("lancer").disabled = true;
+    $("passer").textContent = "Passer";
+    $("info-tour").textContent = "Le jeu mesure les erreurs de ta boussole dans chaque direction pour les corriger.";
+    montrer("reglage");
+    suivreTour();
+  }
+
+  function suivreTour() {
+    $("cadran").style.transform = `rotate(${-boussole.gyro}deg)`;
+    if (!boussole.enTour) return;
+    const faits = boussole.secteursFaits();
+    faits.forEach((fait, i) => $("cadran").children[i].classList.toggle("fait", fait));
+    const n = faits.filter(Boolean).length;
+    $("avance").textContent = `${Math.round((100 * n) / faits.length)} %`;
+    $("alerte-tour").hidden = aPlat && !boussole.tropVite;
+    $("alerte-tour").textContent = aPlat ? "Plus lentement" : "Remets le téléphone à plat";
+    if (n < faits.length) return;
+    const corrigee = Math.round(boussole.finirTour());
+    regleeA = performance.now();
+    $("alerte-tour").hidden = corrigee <= 30;
+    $("alerte-tour").textContent = "Ta boussole est très perturbée. Éloigne-toi du métal, retire la coque, puis recommence.";
+    $("info-tour").textContent = `Boussole réglée. Le jeu corrige des erreurs allant jusqu'à ${corrigee}°.`;
+    $("lancer").disabled = false;
+    $("passer").textContent = "Refaire le tour";
+  }
+
+  function passerOuRefaire() {
+    if (boussole.enTour) { boussole.annulerTour(); return partir(); }
+    regleeA = -Infinity;
+    regler();
   }
 
   /* ---------- Position ---------- */
@@ -102,15 +148,19 @@
     // La boussole d'abord : l'iPhone n'accepte la demande que juste après l'appui.
     const attenteBoussole = demanderBoussole();
     const attentePosition = demanderPosition().catch((e) => e);
-    const [boussole, pos] = await Promise.all([attenteBoussole, attentePosition]);
+    const [etat, pos] = await Promise.all([attenteBoussole, attentePosition]);
     const soucis = [];
 
-    if (boussole === true) {
-      $("etat-boussole").textContent = boussoleFiable ? "Prête" : "À régler";
-      if (!boussoleFiable) soucis.push("La boussole manque de précision : dessine quelques 8 dans l'air, puis recherche à nouveau.");
+    if (etat === "prete") {
+      const p = precisionBoussole === null ? "" : `, à ${Math.round(precisionBoussole)}° près`;
+      $("etat-boussole").textContent = `Prête${p}`;
+      if (precisionBoussole > 25) soucis.push("La boussole manque de précision : éloigne-toi du métal, dessine quelques 8 dans l'air, puis recherche à nouveau.");
+    } else if (etat === "muette") {
+      $("etat-boussole").textContent = "À régler";
+      soucis.push("Le téléphone ne trouve pas encore le nord. Dessine quelques 8 dans l'air, puis recherche à nouveau. Sur iPhone, vérifie aussi que « Étalonnage boussole » est activé dans Réglages, Confidentialité et sécurité, Service de localisation, Services système.");
     } else {
-      $("etat-boussole").textContent = boussole === "refus" ? "Refusée" : "Introuvable";
-      soucis.push(boussole === "refus"
+      $("etat-boussole").textContent = etat === "refus" ? "Refusée" : "Introuvable";
+      soucis.push(etat === "refus"
         ? "L'accès à la boussole est refusé. Sur iPhone, ferme complètement Safari, rouvre la page et accepte la demande. Sur Android, autorise les capteurs de mouvement pour ce site dans les réglages de Chrome."
         : "Aucune boussole détectée. Ouvre cette page sur un téléphone, avec Safari (iPhone) ou Chrome (Android).");
     }
@@ -134,7 +184,7 @@
 
     alertePrep(soucis.join(" "));
     $("reessayer").hidden = !soucis.length;
-    $("partir").disabled = !(boussole === true && position);
+    $("partir").disabled = !(etat === "prete" && position);
   }
 
   /* ---------- Partie ---------- */
@@ -193,6 +243,7 @@
       ? `C'est à ${enKm(m.km)}, mais plutôt dans ton dos.`
       : `C'est à ${enKm(m.km)}. En suivant ta flèche, tu passes à ${enKm(passage)} du but.`;
     $("res-angles").textContent = `Ta direction : ${Math.round(m.vise) % 360}°. La bonne : ${Math.round(m.juste) % 360}°.`
+      + (precisionBoussole === null ? "" : ` Boussole annoncée à ${Math.round(precisionBoussole)}° près.`)
       + (m.km > 3000 ? " Le plus court chemin sur le globe paraît courbé sur une carte plate." : "");
     $("suivant").textContent = index + 1 < manches.length ? "Destination suivante" : "Voir mon score";
     montrer("resultat");
@@ -503,7 +554,14 @@
   $("envoyer").addEventListener("click", envoyer);
   $("commencer").addEventListener("click", preparer);
   $("reessayer").addEventListener("click", preparer);
-  $("partir").addEventListener("click", partir);
+  $("partir").addEventListener("click", regler);
+  $("lancer").addEventListener("click", partir);
+  $("passer").addEventListener("click", passerOuRefaire);
+  $("cadran").replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+    const s = document.createElement("i");
+    s.style.transform = `rotate(${i * 30 + 15}deg)`;
+    return s;
+  }));
   $("valider").addEventListener("pointerdown", () => { instantAppui = performance.now(); });
   $("valider").addEventListener("click", valider);
   $("suivant").addEventListener("click", suivant);

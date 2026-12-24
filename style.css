@@ -107,3 +107,17 @@ input::placeholder { color: #5b6a82; font-weight: 500; }
 .qr { background: #fff; color: var(--encre); border-radius: 10px; padding: 6px; min-height: 200px; display: grid; place-items: center; text-align: center; }
 .qr img { width: min(100%, 54vh); display: block; }
 #info-partage { overflow-wrap: anywhere; }
+
+/* Réglage : un cadran de 12 secteurs qui se remplit pendant le tour */
+.tour { position: relative; width: min(100%, 38vh, 300px); aspect-ratio: 1; margin: 4px auto; }
+.tour b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 44px; font-weight: 900; padding-top: 8px; }
+#cadran { position: absolute; inset: 0; }
+#cadran i { position: absolute; inset: 0; }
+#cadran i::before { content: ""; position: absolute; left: 50%; top: 0; width: 20%; height: 15%; margin-left: -10%; border-radius: 6px; background: var(--nuit); }
+#cadran i.fait::before { background: var(--jaune); }
+
+/* Écran pivoté : la flèche reste juste, on resserre pour que tout tienne */
+@media (orientation: landscape) and (max-height: 480px) {
+  .dedans { padding-top: 40px; gap: 6px; } .dedans h2 { font-size: 34px; } #viser .bas { padding: 8px 20px; } #viser button { min-height: 50px; }
+}
+#reglage { overflow: clip; }
